@@ -1,0 +1,67 @@
+name: VEGA-OPS CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Install dependencies
+        run: python -m pip install --upgrade pip && python -m pip install -r requirements.txt
+
+      - name: Run full test suite
+        run: python -m pytest -v
+
+      - name: Verify committed hash-chained trace
+        run: python main.py --verify-trace demo_artifacts/normal_run.jsonl
+
+  docker-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Build production image
+        run: docker build -t vega-ops:ci .
+
+      - name: Start container in offline mode with mounted data volume
+        run: |
+          docker run -d --name vega-ops-ci -p 8000:8000 \
+            -e VEGA_OFFLINE_MODE=1 -e VEGA_DATA_DIR=/tmp/vega-data \
+            vega-ops:ci
+
+      - name: Wait for /healthz (up to 15s)
+        run: |
+          for i in $(seq 1 30); do
+            code=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8000/healthz || true)
+            if [ "$code" = "200" ]; then echo "healthz ready"; exit 0; fi
+            sleep 0.5
+          done
+          echo "healthz did not become ready within 15s"
+          exit 1
+
+      - name: Verify live endpoints and clean preset
+        run: |
+          curl -fsS http://127.0.0.1:8000/health | tee health.json
+          curl -fsS http://127.0.0.1:8000/diagnostics | tee diagnostics.json
+          curl -fsS -X POST http://127.0.0.1:8000/audit/preset/clean-oct | tee audit.json
+          grep -q 'VERIFIED_CLEAN' audit.json
+
+      - name: Dump container logs on failure
+        if: failure()
+        run: docker logs vega-ops-ci || true
+
+      - name: Remove container
+        if: always()
+        run: docker rm -f vega-ops-ci || true

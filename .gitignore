@@ -1,0 +1,20 @@
+# Secrets & runtime flags
+.env
+KILL.flag
+
+# Python environments & caches
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# SQLite databases (base file + WAL/SHM sidecars)
+data/*.db*
+
+# Runtime outputs & traces (committed artifacts live in demo_artifacts/)
+outbox/
+quarantine/
+reminders/
+traces/
+
+data/*.db*

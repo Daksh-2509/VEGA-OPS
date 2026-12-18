@@ -1,0 +1,9 @@
+Internet service invoice — October 2026
+Vendor: Northfield Fibre
+Account: NF-88210
+Billing period: 01 Oct 2026 to 31 Oct 2026
+Monthly service: $60.00
+Tax: $0.00
+Total due: $60.00
+
+Statement only. No automatic payment is authorized for this invoice.
